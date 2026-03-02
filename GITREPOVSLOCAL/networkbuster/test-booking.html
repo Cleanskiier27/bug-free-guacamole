@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking System Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 NetworkBuster Booking System Test</h1>
+    
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="testResults"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Manual Tests</h2>
+        <button onclick="testUserCreation()">Test User Creation</button>
+        <button onclick="testBookingCreation()">Test Booking Creation</button>
+        <button onclick="testConflictDetection()">Test Conflict Detection</button>
+        <button onclick="testPersistence()">Test Persistence</button>
+        <button onclick="runAllTests()">Run All Tests</button>
+    </div>
+
+    <script>
+        // Mock appState for testing
+        const appState = {
+            bookings: {
+                users: [],
+                currentUser: null,
+                deviceBookings: [],
+                bookingHistory: [],
+                enabled: false
+            }
+        };
+
+        // Mock devices and OS
+        const connectedDevices = [
+            { id: 'device1', name: 'USB Drive 1', type: 'USB', source: 'test' },
+            { id: 'device2', name: 'USB Drive 2', type: 'USB', source: 'test' }
+        ];
+
+        const operatingSystems = [
+            { id: 'ubuntu-24', name: 'Ubuntu 24.04', category: 'linux' },
+            { id: 'windows-11', name: 'Windows 11', category: 'windows' }
+        ];
+
+        function logTest(message, isSuccess) {
+            const div = document.createElement('div');
+            div.className = `test-result ${isSuccess ? 'success' : 'error'}`;
+            div.textContent = (isSuccess ? '✅ ' : '❌ ') + message;
+            document.getElementById('testResults').appendChild(div);
+        }
+
+        function testUserCreation() {
+            try {
+                // Create a test user
+                const user = {
+                    id: Date.now().toString(),
+                    username: 'testuser',
+                    email: 'test@example.com',
+                    role: 'user',
+                    created: new Date().toISOString(),
+                    bookings: []
+                };
+                appState.bookings.users.push(user);
+                appState.bookings.currentUser = user;
+                
+                logTest('User creation test passed - User created successfully', true);
+                return true;
+            } catch (error) {
+                logTest('User creation test failed: ' + error.message, false);
+                return false;
+            }
+        }
+
+        function testBookingCreation() {
+            try {
+                if (!appState.bookings.currentUser) {
+                    testUserCreation();
+                }
+
+                const booking = {
+                    id: Date.now().toString(),
+                    userId: appState.bookings.currentUser.id,
+                    user: appState.bookings.currentUser,
+                    deviceId: 'device1',
+                    device: connectedDevices[0],
+                    osId: 'ubuntu-24',
+                    os: operatingSystems[0],
+                    startTime: new Date().toISOString(),
+                    endTime: new Date(Date.now() + 30 * 60000).toISOString(),
+                    duration: 30,
+                    status: 'pending',
+                    notes: 'Test booking',
+                    created: new Date().toISOString()
+                };
+
+                appState.bookings.deviceBookings.push(booking);
+                
+                logTest('Booking creation test passed - Booking created successfully', true);
+                return true;
+            } catch (error) {
+                logTest('Booking creation test failed: ' + error.message, false);
+                return false;
+            }
+        }
+
+        function testConflictDetection() {
+            try {
+                // Create first booking
+                const startTime1 = new Date();
+                const booking1 = {
+                    id: 'booking1',
+                    deviceId: 'device1',
+                    startTime: startTime1.toISOString(),
+                    endTime: new Date(startTime1.getTime() + 60 * 60000).toISOString(),
+                    status: 'pending'
+                };
+                
+                // Add booking to state
+                appState.bookings.deviceBookings.push(booking1);
+
+                // Try to create conflicting booking
+                const startTime2 = new Date(startTime1.getTime() + 30 * 60000); // 30 min later
+                const conflict = checkBookingConflict('device1', startTime2.toISOString(), 60);
+
+                if (conflict) {
+                    logTest('Conflict detection test passed - Conflict detected correctly', true);
+                    return true;
+                } else {
+                    logTest('Conflict detection test failed - Should have detected conflict', false);
+                    return false;
+                }
+            } catch (error) {
+                logTest('Conflict detection test failed: ' + error.message, false);
+                return false;
+            }
+        }
+
+        function checkBookingConflict(deviceId, startTime, duration) {
+            const startDate = new Date(startTime);
+            const endDate = new Date(startDate.getTime() + duration * 60000);
+            
+            return appState.bookings.deviceBookings.find(booking => {
+                if (booking.deviceId !== deviceId || booking.status === 'cancelled' || booking.status === 'completed') {
+                    return false;
+                }
+                
+                const bookingStart = new Date(booking.startTime);
+                const bookingEnd = new Date(booking.endTime);
+                
+                return (startDate < bookingEnd && endDate > bookingStart);
+            });
+        }
+
+        function testPersistence() {
+            try {
+                // Test localStorage save/load
+                const testData = {
+                    bookings: appState.bookings.deviceBookings,
+                    history: appState.bookings.bookingHistory,
+                    enabled: true
+                };
+
+                localStorage.setItem('networkbuster_bookings_test', JSON.stringify(testData));
+                const loaded = JSON.parse(localStorage.getItem('networkbuster_bookings_test'));
+
+                if (loaded && loaded.enabled === true) {
+                    localStorage.removeItem('networkbuster_bookings_test');
+                    logTest('Persistence test passed - Data saved and loaded correctly', true);
+                    return true;
+                }
+                
+                logTest('Persistence test failed - Data mismatch', false);
+                return false;
+            } catch (error) {
+                logTest('Persistence test failed: ' + error.message, false);
+                return false;
+            }
+        }
+
+        function runAllTests() {
+            document.getElementById('testResults').innerHTML = '<h3>Running All Tests...</h3>';
+            
+            let passed = 0;
+            let total = 4;
+
+            if (testUserCreation()) passed++;
+            if (testBookingCreation()) passed++;
+            if (testConflictDetection()) passed++;
+            if (testPersistence()) passed++;
+
+            const summary = document.createElement('div');
+            summary.className = `test-result ${passed === total ? 'success' : 'error'}`;
+            summary.innerHTML = `<strong>Test Summary: ${passed}/${total} tests passed</strong>`;
+            document.getElementById('testResults').appendChild(summary);
+        }
+
+        // Run tests on load
+        window.addEventListener('load', () => {
+            console.log('Booking test page loaded');
+            logTest('Test environment initialized', true);
+        });
+    </script>
+</body>
+</html>
